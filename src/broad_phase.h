@@ -30,6 +30,8 @@ typedef struct b3BroadPhase
 	int* movedSiblings;
 
 	struct b3CrossContext* crossContext;
+	// Monotonic proxy revision used to invalidate external static spatial caches.
+	uint64_t staticRevision;
 
 	// Tracks shape pairs that have a b3Contact
 	// todo pairSet can grow quite large on the first time step and remain large
