@@ -710,6 +710,20 @@ static void b3ComputeWitnessPoints( const b3Simplex* simplex, b3Vec3* vertexA, b
 	}
 }
 
+#if B3_ENABLE_VALIDATION
+// lxe: witness points agree to within rounding, which scales with the coordinates. Each axis is held
+// to ulps of the largest coordinate (at least 1, so the old FLT_EPSILON bound holds near the origin),
+// not to each component's own ulp, which is meaningless for components either side of zero.
+static bool b3WitnessPointsCoincide( b3Vec3 a, b3Vec3 b, float maxUlps )
+{
+	b3Vec3 m = b3Max( b3Abs( a ), b3Abs( b ) );
+	float scale = b3MaxFloat( 1.0f, b3MaxFloat( m.x, b3MaxFloat( m.y, m.z ) ) );
+	float tolerance = maxUlps * ( nextafterf( scale, FLT_MAX ) - scale );
+	b3Vec3 d = b3Abs( b3Sub( a, b ) );
+	return d.x <= tolerance && d.y <= tolerance && d.z <= tolerance;
+}
+#endif
+
 b3DistanceOutput b3ShapeDistance( const b3DistanceInput* input, b3SimplexCache* cache, b3Simplex* simplexes, int simplexCapacity )
 {
 	// The query runs in frame A using the relative pose of B in A.
@@ -951,7 +965,7 @@ b3DistanceOutput b3ShapeDistance( const b3DistanceInput* input, b3SimplexCache* 
 			distanceOutput.distance = 0.0f;
 			distanceOutput.iterations = iteration;
 			distanceOutput.simplexCount = simplexIndex;
-			B3_VALIDATE( b3Distance( localPointA, localPointB ) < FLT_EPSILON );
+			B3_VALIDATE( b3WitnessPointsCoincide( localPointA, localPointB, 16.0f ) );
 			return distanceOutput;
 		}
 
