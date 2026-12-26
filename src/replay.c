@@ -1280,9 +1280,14 @@ static void b3RecDispatch_ShapeApplyBuoyancy( const b3RecArgs_ShapeApplyBuoyancy
 						   a->waterVelocity, a->linearDrag, a->angularDrag, a->wake );
 }
 
-static void b3RecDispatch_ShapeApplyGridBuoyancy( const b3RecArgs_ShapeApplyGridBuoyancy* a, b3RecReader* rdr )
+static void b3RecDispatch_BodyApplyWind( const b3RecArgs_BodyApplyWind* a, b3RecReader* rdr )
 {
-	b3Shape_ApplyGridBuoyancy( b3RecMakeShapeId( rdr, a->shape ), &a->grid, a->linearDrag, a->angularDrag, a->wake );
+	b3Body_ApplyWind( b3RecMakeBodyId( rdr, a->body ), a->wind, a->drag, a->lift, a->wake );
+}
+
+static void b3RecDispatch_BodyApplyGridBuoyancy( const b3RecArgs_BodyApplyGridBuoyancy* a, b3RecReader* rdr )
+{
+	b3Body_ApplyGridBuoyancy( b3RecMakeBodyId( rdr, a->body ), &a->grid, a->linearDrag, a->angularDrag, a->wake );
 }
 
 // Joint creates: remap body ids in the def before calling the API.

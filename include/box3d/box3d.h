@@ -704,6 +704,26 @@ B3_API void b3Body_ApplyForceToCenter( b3BodyId bodyId, b3Vec3 force, bool wake 
 /// @param wake also wake up the body
 B3_API void b3Body_ApplyTorque( b3BodyId bodyId, b3Vec3 torque, bool wake );
 
+/// b3Shape_ApplyWind for all shapes of a body, sensors left out. The wind is clamped for the body as a whole, while a
+/// light body of several shapes can run away when each of them is given its wind on its own. Call this once per step.
+/// @param bodyId The body id
+/// @param wind the wind velocity in world space
+/// @param drag the drag coefficient, the force that opposes the relative velocity
+/// @param lift the lift coefficient, the force that is perpendicular to the relative velocity
+/// @param wake should this wake the body
+B3_API void b3Body_ApplyWind( b3BodyId bodyId, b3Vec3 wind, float drag, float lift, bool wake );
+
+/// b3Shape_ApplyBuoyancy for all shapes of a body, sensors left out, on water that need not be flat under it: every part
+/// of a hull is lifted and dragged by the water cell it is in. A sphere uses the cell of its center and a capsule the
+/// plane through the water at its ends. The drag is clamped for the body as a whole. Call this once per step.
+/// @param bodyId The body id
+/// @param grid the water surface
+/// @param linearDrag linear drag force coefficient, in units of 1/s.
+/// @param angularDrag angular drag torque coefficient, in units of 1/s.
+/// @param wake should this wake the body
+B3_API void b3Body_ApplyGridBuoyancy( b3BodyId bodyId, const b3WaterGrid* grid, float linearDrag, float angularDrag,
+									  bool wake );
+
 /// Apply an impulse at a point. This immediately modifies the velocity.
 /// It also modifies the angular velocity if the point of application
 /// is not at the center of mass. This optionally wakes the body.
@@ -1204,16 +1224,6 @@ B3_API void b3Shape_ApplyWind( b3ShapeId shapeId, b3Vec3 wind, float drag, float
 /// @param wake should this wake the body
 B3_API void b3Shape_ApplyBuoyancy( b3ShapeId shapeId, b3Vec3 waterNormal, b3Pos waterPosition, float density,
 								   b3Vec3 waterVelocity, float linearDrag, float angularDrag, bool wake );
-
-/// b3Shape_ApplyBuoyancy for a shape that is long compared to the waves: every part of a hull is lifted and dragged by
-/// the water cell it is in. A sphere uses the cell of its center and a capsule the plane through the water at its ends.
-/// @param shapeId the shape id
-/// @param grid the water surface
-/// @param linearDrag linear drag force coefficient, in units of 1/s.
-/// @param angularDrag angular drag torque coefficient, in units of 1/s.
-/// @param wake should this wake the body
-B3_API void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, float linearDrag, float angularDrag,
-									   bool wake );
 
 /** @} */ // shape
 

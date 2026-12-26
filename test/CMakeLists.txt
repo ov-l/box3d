@@ -33,6 +33,7 @@ set(BOX3D_TEST_FILES
     test_step.c
     test_table.c
     test_vehicle.c
+	test_wind.c
     test_world.c
 )
 

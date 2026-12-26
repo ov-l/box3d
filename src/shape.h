@@ -10,6 +10,8 @@
 
 #include <stdbool.h>
 
+typedef struct b3BodySim b3BodySim;
+typedef struct b3BodyState b3BodyState;
 typedef struct b3BroadPhase b3BroadPhase;
 typedef struct b3World b3World;
 
@@ -116,6 +118,19 @@ int b3CollideMoverAndMesh( b3PlaneResult* planes, int capacity, const b3Mesh* sh
 int b3CollideMoverAndHeightField( b3PlaneResult* results, int capacity, const b3HeightFieldData* shape, const b3Capsule* mover );
 int b3CollideMover( b3PlaneResult* planes, int planeCapacity, const b3Shape* shape, b3Transform transform,
 					const b3Capsule* mover );
+
+typedef struct b3WindForces
+{
+	b3Vec3 force;
+	b3Vec3 torque;
+} b3WindForces;
+
+// Wind on a sphere, capsule or hull of an awake body, not clamped
+b3WindForces b3ComputeShapeWind( b3World* world, const b3Shape* shape, const b3BodySim* sim, const b3BodyState* state,
+								 b3Vec3 wind, float drag, float lift );
+
+// The clamp holds for one call per body and step, so sum the wind on several shapes first
+void b3AddClampedWind( b3World* world, b3BodySim* sim, const b3BodyState* state, b3Vec3 wind, float drag, b3WindForces forces );
 
 typedef struct b3SubmergedVolume
 {

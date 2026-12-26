@@ -25,6 +25,7 @@ typedef struct b3WaterForces
 	float dragCoefficient;
 	float maxLeverSquared;
 	float displacedMass;
+	b3Matrix3 displacedInertia;
 } b3WaterForces;
 
 // The grid in the local space of a body
@@ -364,13 +365,50 @@ b3WorldTransform b3PredictFloatingTransform( b3World* world, b3Body* body )
 	return transform;
 }
 
-void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, float linearDrag, float angularDrag, bool wake )
+static void b3AddShapeWaterForces( b3WaterForces* forces, const b3Shape* shape, const b3WaterGrid* grid,
+								   const b3LocalWaterGrid* local, float linearDrag, const b3World* world, b3Quat q,
+								   b3Vec3 localCenter, const b3BodyState* state )
+{
+	float massBefore = forces->displacedMass;
+	b3MassData unitMass;
+	if ( shape->type == b3_sphereShape )
+	{
+		int index = b3FindWaterCell( grid, local, shape->sphere.center );
+		const b3WaterCell* cell = grid->cells + index;
+		b3AddWaterForces( forces, b3ComputeSubmergedSphere( &shape->sphere, local->planes[index] ), cell->density,
+						  cell->velocity, linearDrag, world, q, localCenter, state );
+		unitMass = b3ComputeSphereMass( &shape->sphere, 1.0f );
+	}
+	else if ( shape->type == b3_capsuleShape )
+	{
+		float density;
+		b3Vec3 velocity;
+		b3SubmergedVolume submerged = b3ComputeSubmergedCapsuleOnGrid( &shape->capsule, grid, local, &density, &velocity );
+		b3AddWaterForces( forces, submerged, density, velocity, linearDrag, world, q, localCenter, state );
+		unitMass = b3ComputeCapsuleMass( &shape->capsule, 1.0f );
+	}
+	else
+	{
+		b3AddHullWaterForces( forces, shape->hull, grid, local, linearDrag, world, q, localCenter, state );
+		unitMass.mass = shape->hull->volume;
+		unitMass.inertia = shape->hull->centralInertia;
+	}
+
+	float displacedMass = forces->displacedMass - massBefore;
+	if ( displacedMass > 0.0f && unitMass.mass > 0.0f )
+	{
+		b3Matrix3 inertia = b3MulSM( displacedMass / unitMass.mass, b3RotateInertia( q, unitMass.inertia ) );
+		forces->displacedInertia = b3AddMM( forces->displacedInertia, inertia );
+	}
+}
+
+void b3Body_ApplyGridBuoyancy( b3BodyId bodyId, const b3WaterGrid* grid, float linearDrag, float angularDrag, bool wake )
 {
 	B3_CHECK_INPUT( b3IsValidWaterGrid( grid ) );
 	B3_CHECK_INPUT( b3IsValidFloat( linearDrag ) && linearDrag >= 0.0f );
 	B3_CHECK_INPUT( b3IsValidFloat( angularDrag ) && angularDrag >= 0.0f );
 
-	b3World* world = b3GetWorld( shapeId.world0 );
+	b3World* world = b3GetWorld( bodyId.world0 );
 
 	// Don't apply a force if there is a zero time step. This may delay the force for one time step.
 	if ( world == NULL || world->inv_dt == 0.0f )
@@ -378,16 +416,9 @@ void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, floa
 		return;
 	}
 
-	B3_REC( world, ShapeApplyGridBuoyancy, shapeId, *grid, linearDrag, angularDrag, wake );
+	B3_REC( world, BodyApplyGridBuoyancy, bodyId, *grid, linearDrag, angularDrag, wake );
 
-	b3Shape* shape = b3Array_Get( world->shapes, shapeId.index1 - 1 );
-	B3_ASSERT( shape->id == shapeId.index1 - 1 && shape->generation == shapeId.generation );
-	if ( shape->type != b3_sphereShape && shape->type != b3_capsuleShape && shape->type != b3_hullShape )
-	{
-		return;
-	}
-
-	b3Body* body = b3Array_Get( world->bodies, shape->bodyId );
+	b3Body* body = b3GetBodyFullId( world, bodyId );
 	if ( body->type != b3_dynamicBody || body->setIndex == b3_disabledSet )
 	{
 		return;
@@ -417,32 +448,20 @@ void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, floa
 	b3BodyState still = { 0 };
 	b3BodyState* state = b3GetBodyState( world, body );
 	const b3BodyState* motion = state != NULL ? state : &still;
-	b3Vec3 localCenter = sim->localCenter;
 
 	b3WaterForces forces = { 0 };
-	b3MassData unitMass;
-	if ( shape->type == b3_sphereShape )
+	int shapeId = body->headShapeId;
+	while ( shapeId != B3_NULL_INDEX )
 	{
-		int index = b3FindWaterCell( grid, &local, shape->sphere.center );
-		const b3WaterCell* cell = grid->cells + index;
-		b3AddWaterForces( &forces, b3ComputeSubmergedSphere( &shape->sphere, local.planes[index] ), cell->density,
-						  cell->velocity, linearDrag, world, q, localCenter, motion );
-		unitMass = b3ComputeSphereMass( &shape->sphere, 1.0f );
-	}
-	else if ( shape->type == b3_capsuleShape )
-	{
-		float density;
-		b3Vec3 velocity;
-		b3SubmergedVolume submerged =
-			b3ComputeSubmergedCapsuleOnGrid( &shape->capsule, grid, &local, &density, &velocity );
-		b3AddWaterForces( &forces, submerged, density, velocity, linearDrag, world, q, localCenter, motion );
-		unitMass = b3ComputeCapsuleMass( &shape->capsule, 1.0f );
-	}
-	else
-	{
-		b3AddHullWaterForces( &forces, shape->hull, grid, &local, linearDrag, world, q, localCenter, motion );
-		unitMass.mass = shape->hull->volume;
-		unitMass.inertia = shape->hull->centralInertia;
+		const b3Shape* shape = b3Array_Get( world->shapes, shapeId );
+		shapeId = shape->nextShapeId;
+		if ( shape->sensorIndex != B3_NULL_INDEX ||
+			 ( shape->type != b3_sphereShape && shape->type != b3_capsuleShape && shape->type != b3_hullShape ) )
+		{
+			continue;
+		}
+
+		b3AddShapeWaterForces( &forces, shape, grid, &local, linearDrag, world, q, sim->localCenter, motion );
 	}
 
 	if ( forces.displacedMass <= 0.0f )
@@ -459,7 +478,7 @@ void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, floa
 
 	B3_ASSERT( body->setIndex == b3_awakeSet );
 
-	// Clamp the drag of all cells together for stability, as b3Shape_ApplyBuoyancy does for its one plane
+	// Clamp the drag of all shapes and cells together for stability, as b3Shape_ApplyBuoyancy does for one shape
 	float invInertiaBound = b3MaxAbsRowSum( sim->invInertiaWorld );
 	float k = sim->invMass + invInertiaBound * forces.maxLeverSquared;
 	float scale = 1.0f;
@@ -471,18 +490,17 @@ void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, floa
 	b3Vec3 force = b3MulAdd( forces.force, scale, forces.dragForce );
 	b3Vec3 torque = b3MulAdd( forces.torque, scale, forces.dragTorque );
 
-	if ( angularDrag > 0.0f && unitMass.mass > 0.0f )
+	float inertiaBound = b3MaxAbsRowSum( forces.displacedInertia );
+	if ( angularDrag > 0.0f && inertiaBound > 0.0f )
 	{
-		b3Matrix3 inertia = b3MulSM( forces.displacedMass / unitMass.mass, b3RotateInertia( q, unitMass.inertia ) );
 		float coefficient = angularDrag;
-		float inertiaBound = b3MaxAbsRowSum( inertia );
-		if ( invInertiaBound > 0.0f && inertiaBound > 0.0f )
+		if ( invInertiaBound > 0.0f )
 		{
 			float linearShare = scale * forces.dragCoefficient * forces.maxLeverSquared;
 			float maxAngular = b3MaxFloat( 0.0f, world->inv_dt / invInertiaBound - linearShare );
 			coefficient = b3MinFloat( coefficient, maxAngular / inertiaBound );
 		}
-		torque = b3MulSub( torque, coefficient, b3MulMV( inertia, state->angularVelocity ) );
+		torque = b3MulSub( torque, coefficient, b3MulMV( forces.displacedInertia, state->angularVelocity ) );
 	}
 
 	sim->force = b3Add( sim->force, force );

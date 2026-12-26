@@ -55,6 +55,7 @@ extern int ShapeTest( void );
 extern int StepTest( void );
 extern int TableTest( void );
 extern int VehicleTest( void );
+extern int WindTest( void );
 extern int WorldTest( void );
 
 // Filter-aware test runner: skips tests that don't match the filter
@@ -136,6 +137,7 @@ int main( int argc, char** argv )
 	MAYBE_RUN_TEST( StepTest );
 	MAYBE_RUN_TEST( TableTest );
 	MAYBE_RUN_TEST( VehicleTest );
+	MAYBE_RUN_TEST( WindTest );
 	MAYBE_RUN_TEST( WorldTest );
 
 	printf( "======================================\n" );

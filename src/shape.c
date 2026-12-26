@@ -2085,6 +2085,15 @@ void b3Shape_ApplyWind( b3ShapeId shapeId, b3Vec3 wind, float drag, float lift, 
 
 	b3BodySim* sim = b3GetBodySim( world, body );
 	b3BodyState* state = b3GetBodyState( world, body );
+	b3WindForces forces = b3ComputeShapeWind( world, shape, sim, state, wind, drag, lift );
+	b3AddClampedWind( world, sim, state, wind, drag, forces );
+}
+
+b3WindForces b3ComputeShapeWind( b3World* world, const b3Shape* shape, const b3BodySim* sim, const b3BodyState* state,
+								 b3Vec3 wind, float drag, float lift )
+{
+	B3_UNUSED( world );
+
 	// Only the rotation is used below, so the demoted world transform is exact
 	b3Transform transform = b3ToRelativeTransform( sim->transform, b3Pos_zero );
 
@@ -2231,6 +2240,14 @@ void b3Shape_ApplyWind( b3ShapeId shapeId, b3Vec3 wind, float drag, float lift, 
 		default:
 			break;
 	}
+
+	return (b3WindForces){ force, torque };
+}
+
+void b3AddClampedWind( b3World* world, b3BodySim* sim, const b3BodyState* state, b3Vec3 wind, float drag, b3WindForces forces )
+{
+	b3Vec3 force = forces.force;
+	b3Vec3 torque = forces.torque;
 
 	// Clamp wind for stability. Don't let it stop the velocity in one step.
 	if ( drag > 0.0f )

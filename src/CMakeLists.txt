@@ -102,6 +102,7 @@ set(BOX3D_SOURCE_FILES
 	wheel_joint.c
 	wide4.c
 	wide8.c
+	wind.c
 	world_snapshot.c
 	world_snapshot.h
 

@@ -88,7 +88,7 @@ static int GridMatchesPlaneTest( void )
 	for ( int j = 0; j < 4; ++j )
 	{
 		b3Shape_ApplyBuoyancy( shapes[0][j], normal, b3Pos_zero, WATER_DENSITY, current, 0.0f, 1.0f, true );
-		b3Shape_ApplyGridBuoyancy( shapes[1][j], &grid, 0.0f, 1.0f, true );
+		b3Body_ApplyGridBuoyancy( bodies[1][j], &grid, 0.0f, 1.0f, true );
 	}
 	b3World_Step( worldId, TIME_STEP, 1 );
 
@@ -116,7 +116,7 @@ static int GridPitchesHullTest( void )
 	b3ShapeDef shapeDef = b3DefaultShapeDef();
 	shapeDef.density = 0.5f * WATER_DENSITY;
 	b3BoxHull hull = b3MakeBoxHull( 4.0f, 0.5f, 1.0f );
-	b3ShapeId shapeId = b3CreateHullShape( bodyId, &shapeDef, &hull.base );
+	b3CreateHullShape( bodyId, &shapeDef, &hull.base );
 
 	b3WaterGrid grid = MakeFlatGrid( 2, 1, 4.0f );
 	grid.cells[0].position.y = -0.25f;
@@ -124,7 +124,7 @@ static int GridPitchesHullTest( void )
 
 	b3World_Step( worldId, TIME_STEP, 4 );
 	b3Vec3 before = b3Body_GetLinearVelocity( bodyId );
-	b3Shape_ApplyGridBuoyancy( shapeId, &grid, 0.0f, 0.0f, true );
+	b3Body_ApplyGridBuoyancy( bodyId, &grid, 0.0f, 0.0f, true );
 	b3World_Step( worldId, TIME_STEP, 4 );
 
 	b3Vec3 v = b3Body_GetLinearVelocity( bodyId );
@@ -154,12 +154,12 @@ static int GridSettleTest( void )
 	b3ShapeDef shapeDef = b3DefaultShapeDef();
 	shapeDef.density = 0.5f * WATER_DENSITY;
 	b3BoxHull hull = b3MakeBoxHull( 3.0f, 0.5f, 3.0f );
-	b3ShapeId shapeId = b3CreateHullShape( bodyId, &shapeDef, &hull.base );
+	b3CreateHullShape( bodyId, &shapeDef, &hull.base );
 
 	b3WaterGrid grid = MakeFlatGrid( 3, 3, 2.0f );
 	for ( int i = 0; i < 900; ++i )
 	{
-		b3Shape_ApplyGridBuoyancy( shapeId, &grid, 2.0f, 1.0f, true );
+		b3Body_ApplyGridBuoyancy( bodyId, &grid, 2.0f, 1.0f, true );
 		b3World_Step( worldId, TIME_STEP, 4 );
 	}
 	ENSURE_SMALL( (float)b3Body_GetPosition( bodyId ).y, 0.005f );
@@ -170,12 +170,12 @@ static int GridSettleTest( void )
 		grid.cells[i].density = 0.0f;
 	}
 	b3Body_SetAwake( bodyId, false );
-	b3Shape_ApplyGridBuoyancy( shapeId, &grid, 2.0f, 1.0f, true );
+	b3Body_ApplyGridBuoyancy( bodyId, &grid, 2.0f, 1.0f, true );
 	ENSURE( b3Body_IsAwake( bodyId ) == false );
 	grid.cells[4].density = WATER_DENSITY;
-	b3Shape_ApplyGridBuoyancy( shapeId, &grid, 2.0f, 1.0f, false );
+	b3Body_ApplyGridBuoyancy( bodyId, &grid, 2.0f, 1.0f, false );
 	ENSURE( b3Body_IsAwake( bodyId ) == false );
-	b3Shape_ApplyGridBuoyancy( shapeId, &grid, 2.0f, 1.0f, true );
+	b3Body_ApplyGridBuoyancy( bodyId, &grid, 2.0f, 1.0f, true );
 	ENSURE( b3Body_IsAwake( bodyId ) );
 
 	b3DestroyWorld( worldId );
@@ -206,7 +206,7 @@ static int LightBodyRestsTest( void )
 	for ( int i = 0; i < 1200; ++i )
 	{
 		b3Shape_ApplyBuoyancy( shapeIds[0], s_up, b3Pos_zero, WATER_DENSITY, b3Vec3_zero, 0.5f, 0.5f, false );
-		b3Shape_ApplyGridBuoyancy( shapeIds[1], &grid, 0.5f, 0.5f, false );
+		b3Body_ApplyGridBuoyancy( bodyIds[1], &grid, 0.5f, 0.5f, false );
 		b3World_Step( worldId, TIME_STEP, 4 );
 	}
 	for ( int i = 0; i < 2; ++i )
@@ -231,7 +231,7 @@ static int GridDragStabilityTest( void )
 	b3ShapeDef shapeDef = b3DefaultShapeDef();
 	shapeDef.density = 1.0f;
 	b3BoxHull hull = b3MakeBoxHull( 2.0f, 0.5f, 2.0f );
-	b3ShapeId shapeId = b3CreateHullShape( bodyId, &shapeDef, &hull.base );
+	b3CreateHullShape( bodyId, &shapeDef, &hull.base );
 	b3World_Step( worldId, TIME_STEP, 1 );
 
 	b3WaterGrid grid = MakeFlatGrid( 4, 4, 1.0f );
@@ -241,7 +241,44 @@ static int GridDragStabilityTest( void )
 	}
 	for ( int i = 0; i < 240; ++i )
 	{
-		b3Shape_ApplyGridBuoyancy( shapeId, &grid, 5.0f, 5.0f, true );
+		b3Body_ApplyGridBuoyancy( bodyId, &grid, 5.0f, 5.0f, true );
+		b3World_Step( worldId, TIME_STEP, 1 );
+		ENSURE( b3Length( b3Body_GetLinearVelocity( bodyId ) ) <= 5.1f );
+		ENSURE( b3Length( b3Body_GetAngularVelocity( bodyId ) ) <= 5.0f );
+	}
+	ENSURE_SMALL( b3Length( b3Body_GetLinearVelocity( bodyId ) ), 0.01f );
+	ENSURE_SMALL( b3Length( b3Body_GetAngularVelocity( bodyId ) ), 0.01f );
+
+	b3DestroyWorld( worldId );
+	return 0;
+}
+
+// The same for a raft of many shapes, whose drags add up
+static int RaftDragStabilityTest( void )
+{
+	b3WorldDef worldDef = b3DefaultWorldDef();
+	worldDef.gravity = b3Vec3_zero;
+	b3WorldId worldId = b3CreateWorld( &worldDef );
+
+	b3BodyId bodyId = CreateFloatingBody( worldId, b3Pos_zero, b3Quat_identity );
+	b3Body_SetLinearVelocity( bodyId, (b3Vec3){ 5.0f, 0.0f, 0.0f } );
+	b3ShapeDef shapeDef = b3DefaultShapeDef();
+	shapeDef.density = 1.0f;
+	for ( int i = 0; i < 8; ++i )
+	{
+		b3BoxHull log = b3MakeOffsetBoxHull( 0.25f, 0.25f, 2.0f, (b3Vec3){ 0.6f * ( (float)i - 3.5f ), 0.0f, 0.0f } );
+		b3CreateHullShape( bodyId, &shapeDef, &log.base );
+	}
+	b3World_Step( worldId, TIME_STEP, 1 );
+
+	b3WaterGrid grid = MakeFlatGrid( 2, 2, 2.0f );
+	for ( int i = 0; i < 4; ++i )
+	{
+		grid.cells[i].position.y = 10.0f;
+	}
+	for ( int i = 0; i < 240; ++i )
+	{
+		b3Body_ApplyGridBuoyancy( bodyId, &grid, 50.0f, 50.0f, true );
 		b3World_Step( worldId, TIME_STEP, 1 );
 		ENSURE( b3Length( b3Body_GetLinearVelocity( bodyId ) ) <= 5.1f );
 		ENSURE( b3Length( b3Body_GetAngularVelocity( bodyId ) ) <= 5.0f );
@@ -264,7 +301,7 @@ static int GridReplayTest( void )
 	b3ShapeDef shapeDef = b3DefaultShapeDef();
 	shapeDef.density = 0.5f * WATER_DENSITY;
 	b3BoxHull hull = b3MakeBoxHull( 2.0f, 0.5f, 1.0f );
-	b3ShapeId shapeId = b3CreateHullShape( bodyId, &shapeDef, &hull.base );
+	b3CreateHullShape( bodyId, &shapeDef, &hull.base );
 
 	b3WaterGrid grid = MakeFlatGrid( 3, 2, 1.0f );
 	for ( int i = 0; i < 60; ++i )
@@ -273,7 +310,7 @@ static int GridReplayTest( void )
 		{
 			grid.cells[j].position.y = 0.2f * sinf( 0.1f * (float)i + (float)j );
 		}
-		b3Shape_ApplyGridBuoyancy( shapeId, &grid, 1.0f, 1.0f, true );
+		b3Body_ApplyGridBuoyancy( bodyId, &grid, 1.0f, 1.0f, true );
 		b3World_Step( worldId, TIME_STEP, 4 );
 	}
 
@@ -291,6 +328,7 @@ int BuoyancyTest( void )
 	RUN_SUBTEST( GridSettleTest );
 	RUN_SUBTEST( LightBodyRestsTest );
 	RUN_SUBTEST( GridDragStabilityTest );
+	RUN_SUBTEST( RaftDragStabilityTest );
 	RUN_SUBTEST( GridReplayTest );
 	return 0;
 }
