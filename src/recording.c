@@ -350,6 +350,24 @@ void b3RecW_EXPLOSIONDEF( b3RecBuffer* buf, b3ExplosionDef v )
 	b3RecW_F32( buf, v.impulsePerArea );
 }
 
+void b3RecW_WATERGRID( b3RecBuffer* buf, b3WaterGrid v )
+{
+	b3RecW_POSITION( buf, v.origin );
+	b3RecW_VEC3( buf, v.axisU );
+	b3RecW_VEC3( buf, v.axisV );
+	b3RecW_F32( buf, v.cellSizeU );
+	b3RecW_F32( buf, v.cellSizeV );
+	b3RecW_I32( buf, v.countU );
+	b3RecW_I32( buf, v.countV );
+	for ( int i = 0; i < v.countU * v.countV; ++i )
+	{
+		b3RecW_VEC3( buf, v.cells[i].normal );
+		b3RecW_POSITION( buf, v.cells[i].position );
+		b3RecW_VEC3( buf, v.cells[i].velocity );
+		b3RecW_F32( buf, v.cells[i].density );
+	}
+}
+
 void b3RecW_BODYDEF( b3RecBuffer* buf, b3BodyDef v )
 {
 	b3RecW_I32( buf, (int32_t)v.type );

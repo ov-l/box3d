@@ -1283,6 +1283,46 @@ typedef struct b3ExplosionDef
 /// @ingroup world
 B3_API b3ExplosionDef b3DefaultExplosionDef( void );
 
+/// Cells in a b3WaterGrid at most.
+#define B3_MAX_WATER_CELLS 16
+
+/// The flat piece of water surface in one cell of a b3WaterGrid.
+/// @ingroup shape
+typedef struct b3WaterCell
+{
+	/// Unit normal of the surface, pointing up out of the water
+	b3Vec3 normal;
+
+	/// A world position on the surface
+	b3Pos position;
+
+	/// The water velocity
+	b3Vec3 velocity;
+
+	/// The water density. Zero for a cell without water.
+	float density;
+} b3WaterCell;
+
+/// A moving water surface under one body, as a grid of flat pieces. The outer cells extend without limit.
+/// @ingroup shape
+typedef struct b3WaterGrid
+{
+	/// The corner of the grid that cell 0 starts at. Its height does not matter.
+	b3Pos origin;
+
+	/// Unit horizontal axes of the grid, perpendicular to each other
+	b3Vec3 axisU, axisV;
+
+	/// The size of a cell along each axis
+	float cellSizeU, cellSizeV;
+
+	/// The cell counts. The product is at most B3_MAX_WATER_CELLS.
+	int countU, countV;
+
+	/// The cells, with u running fastest
+	b3WaterCell cells[B3_MAX_WATER_CELLS];
+} b3WaterGrid;
+
 /**
  * @defgroup event Events
  * World event types.

@@ -274,3 +274,5 @@ B3_REC_OP( 0xF2, RecordingBounds, RET_NONE, ARG( AABB, bounds ) )
 B3_REC_OP( 0x7F, WorldShiftOrigin, RET_NONE, ARG( WORLDID, world ) ARG( VEC3, translation ) )
 B3_REC_OP( 0x7E, BodyDestroyShapes, RET_NONE, ARG( BODYID, body ) ARG( I32, startShapeIndex ) ARG( I32, shapeCount ) )
 B3_REC_OP( 0x7D, DestroyShapeRange, RET_NONE, ARG( SHAPEID, startShape ) ARG( I32, count ) ARG( BOOL, updateBodyMass ) )
+B3_REC_OP( 0x7C, ShapeApplyGridBuoyancy, RET_NONE,
+		   ARG( SHAPEID, shape ) ARG( WATERGRID, grid ) ARG( F32, linearDrag ) ARG( F32, angularDrag ) ARG( BOOL, wake ) )

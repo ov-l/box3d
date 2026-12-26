@@ -14,6 +14,7 @@ set(BOX3D_SOURCE_FILES
 	body.h
 	broad_phase.c
 	broad_phase.h
+	buoyancy.c
 	capsule.c
 	compound.c
 	compound.h

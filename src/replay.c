@@ -404,6 +404,35 @@ b3ExplosionDef b3RecR_EXPLOSIONDEF( b3RecReader* rdr )
 	return def;
 }
 
+b3WaterGrid b3RecR_WATERGRID( b3RecReader* rdr )
+{
+	b3WaterGrid grid = { 0 };
+	grid.origin = b3RecR_POSITION( rdr );
+	grid.axisU = b3RecR_VEC3( rdr );
+	grid.axisV = b3RecR_VEC3( rdr );
+	grid.cellSizeU = b3RecR_F32( rdr );
+	grid.cellSizeV = b3RecR_F32( rdr );
+	grid.countU = b3RecR_I32( rdr );
+	grid.countV = b3RecR_I32( rdr );
+	if ( grid.countU < 1 || grid.countV < 1 || grid.countU > B3_MAX_WATER_CELLS || grid.countV > B3_MAX_WATER_CELLS ||
+		 grid.countU * grid.countV > B3_MAX_WATER_CELLS )
+	{
+		rdr->ok = false;
+		grid.countU = 0;
+		grid.countV = 0;
+		return grid;
+	}
+
+	for ( int i = 0; i < grid.countU * grid.countV; ++i )
+	{
+		grid.cells[i].normal = b3RecR_VEC3( rdr );
+		grid.cells[i].position = b3RecR_POSITION( rdr );
+		grid.cells[i].velocity = b3RecR_VEC3( rdr );
+		grid.cells[i].density = b3RecR_F32( rdr );
+	}
+	return grid;
+}
+
 b3BodyDef b3RecR_BODYDEF( b3RecReader* rdr )
 {
 	b3BodyDef def = b3DefaultBodyDef();
@@ -1249,6 +1278,11 @@ static void b3RecDispatch_ShapeApplyBuoyancy( const b3RecArgs_ShapeApplyBuoyancy
 {
 	b3Shape_ApplyBuoyancy( b3RecMakeShapeId( rdr, a->shape ), a->waterNormal, a->waterPosition, a->density,
 						   a->waterVelocity, a->linearDrag, a->angularDrag, a->wake );
+}
+
+static void b3RecDispatch_ShapeApplyGridBuoyancy( const b3RecArgs_ShapeApplyGridBuoyancy* a, b3RecReader* rdr )
+{
+	b3Shape_ApplyGridBuoyancy( b3RecMakeShapeId( rdr, a->shape ), &a->grid, a->linearDrag, a->angularDrag, a->wake );
 }
 
 // Joint creates: remap body ids in the def before calling the API.
