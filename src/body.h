@@ -210,6 +210,11 @@ typedef struct b3BodySim
 b3Body* b3GetBodyFullId( b3World* world, b3BodyId bodyId );
 
 b3WorldTransform b3GetBodyTransformQuick( b3World* world, b3Body* body );
+
+// The body transform half a step ahead, where water forces are measured: they hold for a whole step, and taken at its
+// start they feed the bobbing of a light body.
+b3WorldTransform b3PredictFloatingTransform( b3World* world, b3Body* body );
+
 b3WorldTransform b3GetBodyTransform( b3World* world, int bodyId );
 
 // Create a b3BodyId from a raw id.

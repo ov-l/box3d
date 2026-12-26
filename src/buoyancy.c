@@ -346,6 +346,24 @@ static void b3AddHullWaterForces( b3WaterForces* forces, const b3HullData* hull,
 	}
 }
 
+b3WorldTransform b3PredictFloatingTransform( b3World* world, b3Body* body )
+{
+	b3WorldTransform transform = b3GetBodyTransformQuick( world, body );
+	const b3BodyState* state = b3GetBodyState( world, body );
+	if ( state == NULL )
+	{
+		return transform;
+	}
+
+	float halfStep = 0.5f / world->inv_dt;
+	b3Vec3 localCenter = b3GetBodySim( world, body )->localCenter;
+	b3Vec3 centerOffset = b3RotateVector( transform.q, localCenter );
+	transform.q = b3IntegrateRotation( transform.q, b3MulSV( halfStep, state->angularVelocity ) );
+	b3Vec3 shift = b3MulAdd( centerOffset, halfStep, state->linearVelocity );
+	transform.p = b3OffsetPos( transform.p, b3Sub( shift, b3RotateVector( transform.q, localCenter ) ) );
+	return transform;
+}
+
 void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, float linearDrag, float angularDrag, bool wake )
 {
 	B3_CHECK_INPUT( b3IsValidWaterGrid( grid ) );
@@ -380,7 +398,7 @@ void b3Shape_ApplyGridBuoyancy( b3ShapeId shapeId, const b3WaterGrid* grid, floa
 		return;
 	}
 
-	b3WorldTransform transform = b3GetBodyTransformQuick( world, body );
+	b3WorldTransform transform = b3PredictFloatingTransform( world, body );
 	b3Quat q = transform.q;
 
 	b3LocalWaterGrid local;

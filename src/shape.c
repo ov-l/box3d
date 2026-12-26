@@ -2696,7 +2696,7 @@ void b3Shape_ApplyBuoyancy( b3ShapeId shapeId, b3Vec3 waterNormal, b3Pos waterPo
 		return;
 	}
 
-	b3WorldTransform transform = b3GetBodyTransformQuick( world, body );
+	b3WorldTransform transform = b3PredictFloatingTransform( world, body );
 
 	b3Plane localPlane = {
 		.normal = b3InvRotateVector( transform.q, waterNormal ),

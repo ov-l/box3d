@@ -182,6 +182,43 @@ static int GridSettleTest( void )
 	return 0;
 }
 
+// The water must not pump a light body up and down while there is little drag to hold it
+static int LightBodyRestsTest( void )
+{
+	b3WorldDef worldDef = b3DefaultWorldDef();
+	b3WorldId worldId = b3CreateWorld( &worldDef );
+	b3ShapeDef shapeDef = b3DefaultShapeDef();
+	shapeDef.density = 0.1f * WATER_DENSITY;
+	b3BoxHull hull = b3MakeBoxHull( 0.5f, 0.2f, 0.5f );
+
+	b3BodyId bodyIds[2];
+	b3ShapeId shapeIds[2];
+	for ( int i = 0; i < 2; ++i )
+	{
+		b3BodyDef bodyDef = b3DefaultBodyDef();
+		bodyDef.type = b3_dynamicBody;
+		bodyDef.position = (b3Pos){ 10.0f * i, 0.3f, 0.0f };
+		bodyIds[i] = b3CreateBody( worldId, &bodyDef );
+		shapeIds[i] = b3CreateHullShape( bodyIds[i], &shapeDef, &hull.base );
+	}
+
+	b3WaterGrid grid = MakeFlatGrid( 2, 2, 0.5f );
+	for ( int i = 0; i < 1200; ++i )
+	{
+		b3Shape_ApplyBuoyancy( shapeIds[0], s_up, b3Pos_zero, WATER_DENSITY, b3Vec3_zero, 0.5f, 0.5f, false );
+		b3Shape_ApplyGridBuoyancy( shapeIds[1], &grid, 0.5f, 0.5f, false );
+		b3World_Step( worldId, TIME_STEP, 4 );
+	}
+	for ( int i = 0; i < 2; ++i )
+	{
+		ENSURE_SMALL( (float)b3Body_GetPosition( bodyIds[i] ).y - 0.16f, 0.005f );
+		ENSURE_SMALL( b3Length( b3Body_GetLinearVelocity( bodyIds[i] ) ), 0.02f );
+	}
+
+	b3DestroyWorld( worldId );
+	return 0;
+}
+
 // Drag on a hull much lighter than the water it displaces must not overshoot, however many cells drag it
 static int GridDragStabilityTest( void )
 {
@@ -252,6 +289,7 @@ int BuoyancyTest( void )
 	RUN_SUBTEST( GridMatchesPlaneTest );
 	RUN_SUBTEST( GridPitchesHullTest );
 	RUN_SUBTEST( GridSettleTest );
+	RUN_SUBTEST( LightBodyRestsTest );
 	RUN_SUBTEST( GridDragStabilityTest );
 	RUN_SUBTEST( GridReplayTest );
 	return 0;
